@@ -149,7 +149,16 @@ Exemple de **Situation actuelle** : solde bancaire 50 000 DH, dette fournisseurs
 
 ---
 
-## 6. Marge
+## 6. Avoirs fournisseur
+
+Menu **Fournisseur → Nouveau bon → onglet ↩️ Avoirs** (à côté de Bons et Factures).
+
+- Un avoir = une somme que le fournisseur **nous doit** : retour de marchandise, trop-payé, remise, erreur de prix ou de poids…
+- Champs : Réf (automatique, AV-0001…), Date, Fournisseur, N° avoir, Motif, Produit, Station, Poids, Prix, Montant, Observation.
+- Effet : **Débit** du compte fournisseur (réduit ce qu'on lui doit). Il apparaît comme une ligne à part dans le Grand livre, l'Extrait de compte (justification de solde), l'État Global, la Balance âgée, la Balance générale, le Rapport et la dette fournisseurs.
+- **Trop-payé** : si le règlement en trop est déjà saisi, l'excédent apparaît déjà comme avance ; n'enregistrer un avoir que pour un montant qui n'est pas déjà dans l'application.
+
+## 6 bis. Marge
 
 **Marge = gain des bons = Σ (vente − achat)**, uniquement sur les vrais bons :
 - exclus : **reliquats, reports, soldes de début** (case « Reliquat / report / solde de début (hors marge) » sur le bon, ou mot-clé *reliquat*, *report*, *solde de début*, *solde initial*, *à nouveau*, *ouverture* dans le produit, la variété, l'observation ou le N° de bon) ;

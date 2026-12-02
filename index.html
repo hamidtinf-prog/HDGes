@@ -99,6 +99,9 @@
   .stat-value.tomato{color:var(--tomato-dark);}
   .stat-sub{font-size:10.5px; color:#6B7C6F; margin-top:3px; line-height:1.35;}
 
+  /* Liste des avoirs : date, motif et montant sur une ligne */
+  #avTable td:nth-child(2), #avTable td:nth-child(4), #avTable td:nth-child(10){white-space:nowrap;}
+
   /* Liste des bons : bon sans prix (achat ou vente) en rouge */
   tr.noprice td{background:#FDECEC !important; color:#7F1D1D;}
   tr.noprice td:first-child{box-shadow:inset 4px 0 0 #B91C1C;}
@@ -1166,6 +1169,7 @@
         <div class="innertabs">
           <div class="innertab-btn active" data-inner-tab="bons">📦 Bons</div>
           <div class="innertab-btn" data-inner-tab="factures">🧾 Factures</div>
+          <div class="innertab-btn" data-inner-tab="avoirs">↩️ Avoirs</div>
         </div>
         <div id="innerpage-bons">
         <div class="panel">
@@ -1300,13 +1304,60 @@
         </table></div>
       </div>
         </div>
+        <div id="innerpage-avoirs" style="display:none;">
+          <div class="panel compact">
+            <h3 id="avFormTitle">Nouvel avoir fournisseur</h3>
+            <div class="grid-meta" style="margin-bottom:10px;">Un avoir est une somme que le fournisseur <b>nous doit</b> (retour de marchandise, trop-payé, remise, erreur de prix…) : il <b>réduit ce qu'on lui doit</b> (écriture au Débit du compte fournisseur) et apparaît dans tous les états (grand livre, extrait de compte, balances) comme une ligne à part, au même titre qu'un report.</div>
+            <div id="avTropPayeNote" class="grid-meta" style="display:none; margin-bottom:10px; background:#FDF6E3; border:1px solid #F0D9A6; border-radius:8px; padding:8px 10px; color:#7A5410;">⚠ Trop-payé : si le règlement en trop est <b>déjà saisi</b> dans l'application, l'excédent apparaît déjà comme <b>avance</b> sur le compte du fournisseur. Ne l'enregistrez en avoir que s'il n'est pas déjà dans l'application (ex. paiement d'avant), sinon il serait compté deux fois.</div>
+            <div class="form-grid">
+              <div class="field"><label>Date</label><input type="date" id="av_date"></div>
+              <div class="field"><label>Fournisseur</label><input type="text" id="av_fournisseur" list="dlFournisseurs" autocomplete="off"></div>
+              <div class="field"><label>N° Avoir</label><input type="text" id="av_numero" placeholder="facultatif"></div>
+              <div class="field"><label>Motif</label>
+                <select id="av_motif">
+                  <option value="Retour marchandise">Retour marchandise</option>
+                  <option value="Trop-payé">Trop-payé (payé plus que le compte)</option>
+                  <option value="Remise / Rabais">Remise / Rabais</option>
+                  <option value="Erreur de prix">Erreur de prix</option>
+                  <option value="Erreur de poids">Erreur de poids</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid" style="margin-top:9px;">
+              <div class="field"><label>Produit</label><select id="av_produit"><option value="">-- facultatif --</option></select></div>
+              <div class="field"><label>Station</label><select id="av_station"><option value="">-- facultatif --</option></select></div>
+              <div class="field"><label>Poids (kg)</label><input type="number" step="0.01" id="av_poids" placeholder="facultatif"></div>
+              <div class="field"><label>Prix (DH/kg)</label><input type="number" step="0.01" id="av_prix" placeholder="facultatif"></div>
+            </div>
+            <div class="form-grid" style="margin-top:9px;">
+              <div class="field"><label>Montant de l'avoir (DH)</label><input type="number" step="0.01" id="av_montant" placeholder="= poids × prix si renseignés"></div>
+              <div class="field" style="grid-column: span 3;"><label>Observation</label><input type="text" id="av_observ" placeholder="facultatif"></div>
+            </div>
+            <div class="form-actions">
+              <button class="btn" id="avSaveBtn">Enregistrer l'avoir</button>
+              <button class="btn secondary" id="avClearBtn">Annuler</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="display:inline-block;">Liste des avoirs</h3>
+            <div class="filters" style="clear:both; margin-top:14px;">
+              <select id="av_filterFourn"><option value="">Tous les fournisseurs</option></select>
+            </div>
+            <div class="stat-grid" id="avStatGrid" style="margin-top:14px;"></div>
+            <div class="scroll-list" style="margin-top:14px;"><table class="simple" id="avTable">
+              <thead><tr><th>Réf</th><th>Date</th><th>Fournisseur</th><th>Motif</th><th>Produit</th><th>Station</th><th>N° Avoir</th><th>Poids</th><th>Prix</th><th>Montant (DH)</th><th>Observation</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </div>
+        </div>
       </div>
 
       <!-- RÈGLEMENT FOURNISSEUR -->
       <div id="fou-subtab-reglement" class="subtab-page">
         <div class="innertabs" id="regInnerTabs">
           <div class="innertab-btn active" data-reg-tab="reglements">💶 Règlements</div>
-          <div class="innertab-btn" data-reg-tab="avoirs">↩️ Avoirs</div>
         </div>
         <div id="reginner-reglements">
         <div class="panel compact">
@@ -1368,52 +1419,6 @@
             <tbody></tbody>
           </table></div>
         </div>
-        </div>
-        <div id="reginner-avoirs" style="display:none;">
-          <div class="panel compact">
-            <h3 id="avFormTitle">Nouvel avoir fournisseur</h3>
-            <div class="grid-meta" style="margin-bottom:10px;">Un avoir est une note de crédit reçue du fournisseur (retour de marchandise, remise, erreur de prix…) : il <b>réduit ce qu'on lui doit</b> (écriture au Débit du compte fournisseur).</div>
-            <div class="form-grid">
-              <div class="field"><label>Date</label><input type="date" id="av_date"></div>
-              <div class="field"><label>Fournisseur</label><input type="text" id="av_fournisseur" list="dlFournisseurs" autocomplete="off"></div>
-              <div class="field"><label>N° Avoir</label><input type="text" id="av_numero" placeholder="facultatif"></div>
-              <div class="field"><label>Motif</label>
-                <select id="av_motif">
-                  <option value="Retour marchandise">Retour marchandise</option>
-                  <option value="Remise / Rabais">Remise / Rabais</option>
-                  <option value="Erreur de prix">Erreur de prix</option>
-                  <option value="Erreur de poids">Erreur de poids</option>
-                  <option value="Autre">Autre</option>
-                </select>
-              </div>
-            </div>
-            <div class="form-grid" style="margin-top:9px;">
-              <div class="field"><label>Produit</label><select id="av_produit"><option value="">-- facultatif --</option></select></div>
-              <div class="field"><label>Station</label><select id="av_station"><option value="">-- facultatif --</option></select></div>
-              <div class="field"><label>Poids (kg)</label><input type="number" step="0.01" id="av_poids" placeholder="facultatif"></div>
-              <div class="field"><label>Prix (DH/kg)</label><input type="number" step="0.01" id="av_prix" placeholder="facultatif"></div>
-            </div>
-            <div class="form-grid" style="margin-top:9px;">
-              <div class="field"><label>Montant de l'avoir (DH)</label><input type="number" step="0.01" id="av_montant" placeholder="= poids × prix si renseignés"></div>
-              <div class="field" style="grid-column: span 3;"><label>Observation</label><input type="text" id="av_observ" placeholder="facultatif"></div>
-            </div>
-            <div class="form-actions">
-              <button class="btn" id="avSaveBtn">Enregistrer l'avoir</button>
-              <button class="btn secondary" id="avClearBtn">Annuler</button>
-            </div>
-          </div>
-
-          <div class="panel">
-            <h3 style="display:inline-block;">Liste des avoirs</h3>
-            <div class="filters" style="clear:both; margin-top:14px;">
-              <select id="av_filterFourn"><option value="">Tous les fournisseurs</option></select>
-            </div>
-            <div class="stat-grid" id="avStatGrid" style="margin-top:14px;"></div>
-            <div class="scroll-list" style="margin-top:14px;"><table class="simple" id="avTable">
-              <thead><tr><th>Réf</th><th>Date</th><th>Fournisseur</th><th>Motif</th><th>Produit</th><th>Station</th><th>N° Avoir</th><th>Poids</th><th>Prix</th><th>Montant (DH)</th><th>Observation</th><th></th></tr></thead>
-              <tbody></tbody>
-            </table></div>
-          </div>
         </div>
       </div>
     </div>
@@ -8044,6 +8049,7 @@ function renderAvoirsTable(){
 function clearAvoirForm(){
   ['av_fournisseur','av_numero','av_poids','av_prix','av_montant','av_observ'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('av_motif').value = 'Retour marchandise';
+  document.getElementById('avTropPayeNote').style.display = 'none';
   document.getElementById('av_produit').value = '';
   document.getElementById('av_station').value = '';
   document.getElementById('av_date').value = todayISO();
@@ -8052,6 +8058,9 @@ function clearAvoirForm(){
   document.getElementById('avFormTitle').textContent = 'Nouvel avoir fournisseur';
 }
 document.getElementById('avClearBtn').addEventListener('click', clearAvoirForm);
+document.getElementById('av_motif').addEventListener('change', function(){
+  document.getElementById('avTropPayeNote').style.display = this.value==='Trop-payé' ? 'block' : 'none';
+});
 document.getElementById('avSaveBtn').addEventListener('click', async ()=>{
   const date = document.getElementById('av_date').value;
   const fournisseur = document.getElementById('av_fournisseur').value.trim();
@@ -8094,6 +8103,7 @@ window.editAvoir = function(id){
   document.getElementById('av_fournisseur').value = a.fournisseur||'';
   document.getElementById('av_numero').value = a.numero||'';
   document.getElementById('av_motif').value = a.motif||'Autre';
+  document.getElementById('avTropPayeNote').style.display = a.motif==='Trop-payé' ? 'block' : 'none';
   document.getElementById('av_produit').value = a.produit||'';
   document.getElementById('av_station').value = a.station||'';
   document.getElementById('av_poids').value = a.poids||'';
@@ -8120,8 +8130,6 @@ document.querySelectorAll('#regInnerTabs .innertab-btn').forEach(btn=>{
     btn.classList.add('active');
     const k = btn.dataset.regTab;
     document.getElementById('reginner-reglements').style.display = k==='reglements' ? 'block' : 'none';
-    document.getElementById('reginner-avoirs').style.display = k==='avoirs' ? 'block' : 'none';
-    if(k==='avoirs'){ populateAvoirFilters(); if(!editingAvoirId) document.getElementById('av_date').value = document.getElementById('av_date').value || todayISO(); renderAvoirsTable(); }
   });
 });
 
@@ -8685,12 +8693,13 @@ document.querySelectorAll('.fou-subitem').forEach(sub=>{
       document.querySelector('.innertab-btn[data-inner-tab="bons"]').classList.add('active');
       document.getElementById('innerpage-bons').style.display = 'block';
       document.getElementById('innerpage-factures').style.display = 'none';
+      document.getElementById('innerpage-avoirs').style.display = 'none';
       renderBonsList();
     }
   });
 });
 
-// Bascule entre les pages internes "Bons" / "Factures" (comme un contrôle MultiPage),
+// Bascule entre les pages internes "Bons" / "Factures" / "Avoirs" (comme un contrôle MultiPage),
 // à l'intérieur du sous-onglet "Nouveau bon"
 document.querySelectorAll('#fou-subtab-nouveaubon .innertab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -8699,8 +8708,10 @@ document.querySelectorAll('#fou-subtab-nouveaubon .innertab-btn').forEach(btn=>{
     const key = btn.dataset.innerTab;
     document.getElementById('innerpage-bons').style.display = key==='bons' ? 'block' : 'none';
     document.getElementById('innerpage-factures').style.display = key==='factures' ? 'block' : 'none';
+    document.getElementById('innerpage-avoirs').style.display = key==='avoirs' ? 'block' : 'none';
     if(key==='bons') renderBonsList();
     if(key==='factures'){ populateFactFilters(); renderFacturesTable(); }
+    if(key==='avoirs'){ populateAvoirFilters(); if(!editingAvoirId) document.getElementById('av_date').value = document.getElementById('av_date').value || todayISO(); renderAvoirsTable(); }
   });
 });
 
@@ -9436,7 +9447,10 @@ function refreshAfterMergeCore(){
     renderFournisseursStats();
     if(document.getElementById('fou-subtab-nouveaubon')?.classList.contains('active')){
       const facturesVisible = document.getElementById('innerpage-factures')?.style.display !== 'none';
-      if(facturesVisible){ populateFactFilters(); renderFacturesTable(); } else { renderBonsList(); }
+      const avoirsVisible = document.getElementById('innerpage-avoirs')?.style.display !== 'none';
+      if(facturesVisible){ populateFactFilters(); renderFacturesTable(); }
+      else if(avoirsVisible){ populateAvoirFilters(); renderAvoirsTable(); }
+      else { renderBonsList(); }
     }
     if(document.getElementById('fou-subtab-reglement')?.classList.contains('active')) renderRegFournTable();
   }
