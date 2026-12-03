@@ -1170,6 +1170,7 @@
           <div class="innertab-btn active" data-inner-tab="bons">📦 Bons</div>
           <div class="innertab-btn" data-inner-tab="factures">🧾 Factures</div>
           <div class="innertab-btn" data-inner-tab="avoirs">↩️ Avoirs</div>
+          <div class="innertab-btn" data-inner-tab="charges">💸 Charges</div>
         </div>
         <div id="innerpage-bons">
         <div class="panel">
@@ -1348,6 +1349,47 @@
             <div class="stat-grid" id="avStatGrid" style="margin-top:14px;"></div>
             <div class="scroll-list" style="margin-top:14px;"><table class="simple" id="avTable">
               <thead><tr><th>Réf</th><th>Date</th><th>Fournisseur</th><th>Motif</th><th>Produit</th><th>Station</th><th>N° Avoir</th><th>Poids</th><th>Prix</th><th>Montant (DH)</th><th>Observation</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </div>
+        </div>
+        <div id="innerpage-charges" style="display:none;">
+          <div class="panel compact">
+            <h3 id="chFormTitle">Nouvelle charge</h3>
+            <div class="grid-meta" style="margin-bottom:10px;">Dépenses liées à l'activité (transport, pourboire, perte…). Leur montant est <b>déduit de la marge</b> (tableau de bord et rapport). Elles ne touchent pas les comptes fournisseurs / clients.</div>
+            <div class="form-grid">
+              <div class="field"><label>Réf</label><input type="text" id="ch_refPreview" disabled placeholder="auto"></div>
+              <div class="field"><label>Date</label><input type="date" id="ch_date"></div>
+              <div class="field"><label>Type</label>
+                <select id="ch_type">
+                  <option value="Transport">Transport</option>
+                  <option value="Pourboire">Pourboire</option>
+                  <option value="Perte">Perte</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+              <div class="field"><label>Montant (DH)</label><input type="number" step="0.01" min="0" id="ch_montant"></div>
+            </div>
+            <div class="form-grid" style="margin-top:9px;">
+              <div class="field" style="grid-column: span 2;"><label>Désignation</label><input type="text" id="ch_designation" placeholder="Ex. Camion Agadir → Casablanca"></div>
+              <div class="field"><label>Station</label><select id="ch_station"><option value="">-- facultatif --</option></select></div>
+              <div class="field"><label>Observation</label><input type="text" id="ch_observ" placeholder="facultatif"></div>
+            </div>
+            <div class="form-actions">
+              <button class="btn" id="chSaveBtn">Enregistrer la charge</button>
+              <button class="btn secondary" id="chClearBtn">Annuler</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="display:inline-block;">Liste des charges</h3>
+            <div class="filters" style="clear:both; margin-top:14px;">
+              <select id="ch_filterType"><option value="">Tous les types</option><option>Transport</option><option>Pourboire</option><option>Perte</option><option>Autre</option></select>
+              <input type="date" id="ch_filterDu" title="Du"> <input type="date" id="ch_filterAu" title="Au">
+            </div>
+            <div class="stat-grid" id="chStatGrid" style="margin-top:14px;"></div>
+            <div class="scroll-list" style="margin-top:14px;"><table class="simple" id="chTable">
+              <thead><tr><th>Réf</th><th>Date</th><th>Type</th><th>Désignation</th><th>Station</th><th>Montant (DH)</th><th>Observation</th><th></th></tr></thead>
               <tbody></tbody>
             </table></div>
           </div>
@@ -1831,6 +1873,7 @@ const STORAGE_LISTS = {
   'banque-credits-list': v=>{ bankCredits = v; },
   'factures-list': v=>{ factures = v; },
   'avoirs-list': v=>{ avoirs = v; },
+  'charges-list': v=>{ charges = v; },
   'client-reglements-list': v=>{ clientReglements = v; },
   'fournisseur-reglements-list': v=>{ fournisseurReglements = v; },
 };
@@ -3109,6 +3152,7 @@ function margeTotale(list){
 }
 function margeSousTexte(M){
   const parts = [];
+  if(M.charges) parts.push('gain des bons ' + fmt(M.total) + ' − charges ' + fmt(M.charges));
   if(M.horsMarge) parts.push(M.horsMarge + ' reliquat(s) / report(s) exclus');
   if(M.sansPrix) parts.push(M.sansPrix + ' bon(s) sans vente ou sans achat exclus');
   return parts.length ? parts.join(' · ') : 'gain des bons : vente − achat';
@@ -3119,7 +3163,8 @@ function renderDashboard(){
   const totalAchat = bons.reduce((s,b)=>s+(b.montantDh||0),0);
   const totalVente = bons.reduce((s,b)=>s+(b.vte||0),0);
   const M = margeTotale(bons);
-  const totalMarge = M.total;
+  M.charges = totalCharges();
+  const totalMarge = M.total - M.charges;
   const totalImpaye = bons.filter(b=>!b.paye).reduce((s,b)=>s+(b.montantDh||0),0);
 
   document.getElementById('statAchat').textContent = fmt(totalAchat)+' DH';
@@ -6812,7 +6857,10 @@ function generateRapport(){
   const montantAchat = filtered.reduce((s,b)=>s+(b.montantDh||0),0);
   const montantVente = filtered.reduce((s,b)=>s+(b.vte||0),0);
   const margeInfo = margeTotale(filtered);
-  const marge = margeInfo.total;
+  // Charges déduites : celles de la période (et de la station si filtrée). Non attribuables à un
+  // fournisseur, un client ou un produit : pas déduites quand l'un de ces filtres est choisi.
+  margeInfo.charges = (filters.fournisseur || filters.client || filters.produit) ? 0 : totalCharges(chargesFiltrees(filters));
+  const marge = margeInfo.total - margeInfo.charges;
   const impaye = filtered.filter(b=>!b.paye).reduce((s,b)=>s+(b.montantDh||0),0);
 
   const repValueType = document.getElementById('rep_valueType').value;
@@ -7983,6 +8031,123 @@ window.deleteFacture = async function(id){
 
 // --- Avoirs fournisseurs (notes de crédit) : même modèle que les bons et les factures ---
 let avoirs = [];
+// --- Charges (transport, pourboire, perte…) : déduites de la marge ---
+let charges = [];
+let editingChargeId = null;
+async function loadCharges(){
+  try{ const res = await window.storage.get('charges-list', false); charges = res ? JSON.parse(res.value) : []; }
+  catch(e){ charges = []; }
+}
+async function saveCharges(){
+  try{ const res = await window.storage.set('charges-list', JSON.stringify(charges), false); return !!res; }
+  catch(e){ return false; }
+}
+// Charges qui concernent une période / une station (pour la marge du rapport)
+function chargesFiltrees(opts){
+  opts = opts || {};
+  return charges.filter(c=>{
+    if(opts.dateFrom && (c.date||'') < opts.dateFrom) return false;
+    if(opts.dateTo && (c.date||'') > opts.dateTo) return false;
+    if(opts.station && c.station !== opts.station) return false;
+    return true;
+  });
+}
+function totalCharges(list){ return (list||charges).reduce((s,c)=>s+(c.montant||0),0); }
+function populateChargeStations(){
+  const sel = document.getElementById('ch_station'), cur = sel.value;
+  sel.innerHTML = '<option value="">-- facultatif --</option>' + stations.slice().sort((a,b)=>a.nom.localeCompare(b.nom)).map(s=>`<option value="${esc(s.nom)}">${esc(s.nom)}</option>`).join('');
+  sel.value = cur;
+}
+function clearChargeForm(){
+  ['ch_montant','ch_designation','ch_observ'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ch_type').value = 'Transport';
+  document.getElementById('ch_station').value = '';
+  document.getElementById('ch_date').value = todayISO();
+  document.getElementById('ch_refPreview').value = computeNextRef(charges,'CH');
+  editingChargeId = null;
+  document.getElementById('chSaveBtn').textContent = 'Enregistrer la charge';
+  document.getElementById('chFormTitle').textContent = 'Nouvelle charge';
+}
+function renderChargesTable(){
+  const tbody = document.querySelector('#chTable tbody');
+  const ft = document.getElementById('ch_filterType').value, du = document.getElementById('ch_filterDu').value, au = document.getElementById('ch_filterAu').value;
+  const list = charges.filter(c=>(!ft || c.type===ft) && (!du || (c.date||'') >= du) && (!au || (c.date||'') <= au));
+  const parType = {};
+  list.forEach(c=>{ parType[c.type||'Autre'] = (parType[c.type||'Autre']||0) + (c.montant||0); });
+  document.getElementById('chStatGrid').innerHTML =
+    `<div class="stat-card"><div class="stat-label">Total charges (${list.length})</div><div class="stat-value" style="color:#B91C1C;">${fmt(totalCharges(list))} DH</div><div class="stat-sub">déduit de la marge</div></div>` +
+    ['Transport','Pourboire','Perte','Autre'].filter(k=>parType[k]).map(k=>`<div class="stat-card"><div class="stat-label">${k}</div><div class="stat-value">${fmt(parType[k])} DH</div></div>`).join('');
+  if(!list.length){ tbody.innerHTML = '<tr><td colspan="8" style="font-family:Inter;color:#8A9A8D;">Aucune charge enregistrée</td></tr>'; return; }
+  tbody.innerHTML = list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'') || (b.ref||'').localeCompare(a.ref||'')).map(c=>`
+    <tr>
+      <td><span class="ref-badge">${esc(c.ref||'—')}</span></td>
+      <td style="white-space:nowrap;">${fmtDate(c.date)}</td>
+      <td style="white-space:nowrap;">${esc(c.type||'—')}</td>
+      <td class="name">${esc(c.designation||'—')}</td>
+      <td>${esc(c.station||'—')}</td>
+      <td style="font-weight:700; color:#B91C1C; white-space:nowrap;">${fmt(c.montant)}</td>
+      <td>${esc(c.observ||'')}</td>
+      <td><div class="row-actions">
+        <button class="icon-btn" onclick="editCharge('${c.id}')" title="Modifier">✎</button>
+        <button class="icon-btn" onclick="deleteCharge('${c.id}')" title="Supprimer">✕</button>
+      </div></td>
+    </tr>`).join('');
+}
+document.getElementById('chSaveBtn').addEventListener('click', async ()=>{
+  const date = document.getElementById('ch_date').value;
+  const type = document.getElementById('ch_type').value;
+  const designation = document.getElementById('ch_designation').value.trim();
+  const station = document.getElementById('ch_station').value;
+  const montant = parseFloat(document.getElementById('ch_montant').value)||0;
+  const observ = document.getElementById('ch_observ').value.trim();
+  if(!date){ showToast('Indique la date'); return; }
+  if(!designation){ showToast('Indique la désignation'); return; }
+  if(montant<=0){ showToast('Indique un montant valide'); return; }
+  const data = { date, type, designation, station, montant, observ };
+  let msg;
+  if(editingChargeId){
+    const idx = charges.findIndex(c=>c.id===editingChargeId);
+    if(idx===-1){ showToast('Charge introuvable'); clearChargeForm(); return; }
+    charges[idx] = { ...charges[idx], ...data };
+    msg = '✓ Charge modifiée';
+  } else {
+    const record = { id:'ch_'+Date.now(), ref:computeNextRef(charges,'CH'), createdAt:Date.now(), ...data };
+    charges.push(record);
+    msg = '✓ Charge enregistrée — ' + record.ref;
+  }
+  if(!(await saveCharges())){ showToast('⚠️ Échec de l\'enregistrement — vérifie ta connexion internet'); return; }
+  renderChargesTable();
+  renderDashboard();
+  showToast(msg);
+  clearChargeForm();
+});
+document.getElementById('chClearBtn').addEventListener('click', clearChargeForm);
+['ch_filterType','ch_filterDu','ch_filterAu'].forEach(id=>document.getElementById(id).addEventListener('change', renderChargesTable));
+window.editCharge = function(id){
+  const c = charges.find(x=>x.id===id); if(!c) return;
+  populateChargeStations();
+  editingChargeId = id;
+  document.getElementById('ch_refPreview').value = c.ref||'';
+  document.getElementById('ch_date').value = c.date||'';
+  document.getElementById('ch_type').value = c.type||'Autre';
+  document.getElementById('ch_designation').value = c.designation||'';
+  document.getElementById('ch_station').value = c.station||'';
+  document.getElementById('ch_montant').value = c.montant||'';
+  document.getElementById('ch_observ').value = c.observ||'';
+  document.getElementById('chSaveBtn').textContent = 'Enregistrer les modifications';
+  document.getElementById('chFormTitle').textContent = 'Modifier la charge ' + (c.ref||'');
+  document.getElementById('innerpage-charges').scrollIntoView({behavior:'smooth', block:'start'});
+};
+window.deleteCharge = async function(id){
+  const c = charges.find(x=>x.id===id); if(!c) return;
+  if(!confirm('Supprimer la charge ' + (c.ref||'') + ' (' + fmt(c.montant) + ' DH) ?')) return;
+  charges = charges.filter(x=>x.id!==id);
+  if(!(await saveCharges())){ showToast('⚠️ Échec — vérifie ta connexion internet'); return; }
+  if(editingChargeId===id) clearChargeForm();
+  renderChargesTable();
+  renderDashboard();
+  showToast('Charge supprimée');
+};
 let editingAvoirId = null;
 async function loadAvoirs(){
   try{ const res = await window.storage.get('avoirs-list', false); avoirs = res ? JSON.parse(res.value) : []; }
@@ -8694,6 +8859,7 @@ document.querySelectorAll('.fou-subitem').forEach(sub=>{
       document.getElementById('innerpage-bons').style.display = 'block';
       document.getElementById('innerpage-factures').style.display = 'none';
       document.getElementById('innerpage-avoirs').style.display = 'none';
+      document.getElementById('innerpage-charges').style.display = 'none';
       renderBonsList();
     }
   });
@@ -8709,6 +8875,8 @@ document.querySelectorAll('#fou-subtab-nouveaubon .innertab-btn').forEach(btn=>{
     document.getElementById('innerpage-bons').style.display = key==='bons' ? 'block' : 'none';
     document.getElementById('innerpage-factures').style.display = key==='factures' ? 'block' : 'none';
     document.getElementById('innerpage-avoirs').style.display = key==='avoirs' ? 'block' : 'none';
+    document.getElementById('innerpage-charges').style.display = key==='charges' ? 'block' : 'none';
+    if(key==='charges'){ populateChargeStations(); if(!editingChargeId) clearChargeForm(); renderChargesTable(); }
     if(key==='bons') renderBonsList();
     if(key==='factures'){ populateFactFilters(); renderFacturesTable(); }
     if(key==='avoirs'){ populateAvoirFilters(); if(!editingAvoirId) document.getElementById('av_date').value = document.getElementById('av_date').value || todayISO(); renderAvoirsTable(); }
@@ -8935,7 +9103,7 @@ function buildBackupData(){
     version: 1,
     exportedAt: new Date().toISOString(),
     derniereSaisieAt: last || Date.now(),
-    bons, fournisseurs, clients, produits, stations, bankOps, bankCheques, bankCredits, clientReglements, fournisseurReglements, factures, avoirs,
+    bons, fournisseurs, clients, produits, stations, bankOps, bankCheques, bankCredits, clientReglements, fournisseurReglements, factures, avoirs, charges,
     societe
   };
 }
@@ -9138,6 +9306,7 @@ document.getElementById('backupFileInput').addEventListener('change', function(e
       factures = Array.isArray(data.factures) ? data.factures : [];
       avoirs = Array.isArray(data.avoirs) ? data.avoirs : [];
       if(data.societe && typeof data.societe === 'object'){ societe = data.societe; await saveSociete(); }
+      if(Array.isArray(data.charges)){ charges = data.charges; await saveCharges(); }
 
       await saveBons();
       await saveFournisseursList();
@@ -9258,6 +9427,7 @@ async function initApp(){
   await loadFournisseurReglements();
   await loadFactures();
   await loadAvoirs();
+  await loadCharges();
   await loadSociete();
 
   // Attribue une référence aux fiches déjà existantes qui n'en ont pas encore (anciennes données)
@@ -9405,6 +9575,7 @@ async function silentRefresh(){
     await loadBankCredits();
     await loadFactures();
     await loadAvoirs();
+    await loadCharges();
     await loadSociete();
     await loadClientReglements();
     await loadFournisseurReglements();
@@ -9450,6 +9621,7 @@ function refreshAfterMergeCore(){
       const avoirsVisible = document.getElementById('innerpage-avoirs')?.style.display !== 'none';
       if(facturesVisible){ populateFactFilters(); renderFacturesTable(); }
       else if(avoirsVisible){ populateAvoirFilters(); renderAvoirsTable(); }
+      else if(document.getElementById('innerpage-charges')?.style.display !== 'none'){ renderChargesTable(); }
       else { renderBonsList(); }
     }
     if(document.getElementById('fou-subtab-reglement')?.classList.contains('active')) renderRegFournTable();
