@@ -158,9 +158,19 @@ Menu **Fournisseur → Nouveau bon → onglet ↩️ Avoirs** (à côté de Bons
 - Effet : **Débit** du compte fournisseur (réduit ce qu'on lui doit). Il apparaît comme une ligne à part dans le Grand livre, l'Extrait de compte (justification de solde), l'État Global, la Balance âgée, la Balance générale, le Rapport et la dette fournisseurs.
 - **Trop-payé** : si le règlement en trop est déjà saisi, l'excédent apparaît déjà comme avance ; n'enregistrer un avoir que pour un montant qui n'est pas déjà dans l'application.
 
-## 6 bis. Marge
+## 6 bis. Charges
 
-**Marge = gain des bons = Σ (vente − achat)**, uniquement sur les vrais bons :
+Menu **Fournisseur → Nouveau bon → onglet 💸 Charges** (à côté de Bons, Factures et Avoirs).
+
+- Types : **Transport**, **Pourboire**, **Perte**, **Autre**.
+- Champs : Réf (automatique, CH-0001…), Date, Type, **Désignation**, Montant, Station (facultatif), **Observation**.
+- Les charges sont **déduites de la marge**. Elles ne touchent pas les comptes fournisseurs ou clients.
+  - Tableau de bord : marge nette = gain des bons − toutes les charges.
+  - Rapport : on déduit les charges de la période choisie (et de la station, si une station est filtrée). Quand un fournisseur, un client ou un produit est filtré, les charges ne sont pas déduites (elles ne leur sont pas rattachées).
+
+## 6 ter. Marge
+
+**Marge = gain des bons = Σ (vente − achat)** − **charges**, le gain étant calculé uniquement sur les vrais bons :
 - exclus : **reliquats, reports, soldes de début** (case « Reliquat / report / solde de début (hors marge) » sur le bon, ou mot-clé *reliquat*, *report*, *solde de début*, *solde initial*, *à nouveau*, *ouverture* dans le produit, la variété, l'observation ou le N° de bon) ;
 - exclus : les bons sans prix de vente ou sans prix d'achat (gain inconnu).
 
